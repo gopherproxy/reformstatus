@@ -23,7 +23,7 @@ Siden er én statisk HTML-fil med lidt JavaScript. Testene er bygget op derefter
 |---|---|---|
 | Unit | `tests/unit/timeline.test.js` | Dagberegning og milepælenes tilstand: "Afholdt", "Næste", "om N dage", "I dag". Grænsetilfælde: selve dagen, ental, sommertid, efter sidste milepæl. |
 | Indhold | `tests/e2e/content.spec.js` | ECTS-tallene giver 195, søjlebredderne passer til tallene, og hvert afsnit har præcis ét statusmærke, der matcher dets status. |
-| Røgtest | `tests/e2e/smoke.spec.js` | Siden loader uden konsolfejl, menuens links peger på afsnit, der findes, og menulinjen dukker op ved scroll. |
+| Røgtest | `tests/e2e/smoke.spec.js` | Siden loader uden konsolfejl, menuens links peger på afsnit, der findes, menulinjen dukker op ved scroll, og baggrundsnetværket bliver tegnet. |
 | Interaktion | `tests/e2e/interactions.spec.js` | Statusfilter (også med tastatur), faneblade, knappen i landskabet, klik på milepæle og hover på ECTS-søjlen. |
 | Ur | `tests/e2e/clock.spec.js` | Tidslinje og nedtælling på faste datoer med Playwrights `page.clock`: 18. december 2026, 14. januar 2027 og oktober 2028. |
 | Bevægelse | `tests/e2e/motion.spec.js` | Med "reducer bevægelse" er alt synligt med det samme. Uden toner afsnit frem, når man ruller til dem. |
@@ -38,7 +38,7 @@ Alle Playwright-tests kører i to projekter: `desktop` (1440 × 900) og `mobil` 
 - **Fast ur.** Tidslinjen ændrer sig hver dag. Testene fryser tiden med `page.clock.setFixedTime`, så resultatet ikke afhænger af, hvornår de kører.
 - **Fast tidszone.** Både unit-tests og Playwright kører i `Europe/Copenhagen`, så sommertid og datoskift rammer som hos brugerne.
 - **Ingen net.** Google Fonts blokeres i testene. Caladea og Carlito er installeret lokalt i stedet, så teksten ser ens ud overalt.
-- **Fast tilfældighed.** Baggrundsnetværket bruger `Math.random`. I de visuelle tests får det et fast seed, så billedet er det samme hver gang.
+- **Pynt holdes ude af skærmbilleder.** Baggrundsnetværket i toppen er skjult i det visuelle test af forsiden. Dets tynde streger kantudglattes forskelligt fra Chromium-version til Chromium-version, og det gav falske fejl i CI. At netværket faktisk bliver tegnet, tjekkes i stedet i røgtesten.
 - **Ingen animationer i skærmbilleder.** De visuelle tests kører med "reducer bevægelse" og `animations: 'disabled'`.
 - **Lidt tolerance.** Op til 2 % af pixlerne må afvige, fordi skrift renderes en anelse forskelligt fra maskine til maskine.
 
@@ -80,6 +80,7 @@ Det kræver, at Pages bruger GitHub Actions som kilde: **Settings → Pages → 
 ## Hvad testene allerede har fundet
 
 - **"om 0 dage".** På selve dagen for en milepæl stod der "Næste · om 0 dage". Nu står der "I dag", og der er unit-tests for grænsetilfældet og for ental ("om 1 dag").
+- **Falsk alarm i CI.** Den første kørsel i CI fejlede på skærmbilledet af forsiden: 3 % af pixlerne afveg, fordi baggrundsnetværket renderes forskelligt i en nyere Chromium. Netværket er nu holdt ude af skærmbilledet. Det er en typisk fælde ved visuel regression: test det, der betyder noget, og hold pynt ude.
 - **For lav kontrast.** Axe fandt, at det hvide tal på studieretningens felt i ECTS-søjlen kun havde en kontrast på 3,46:1 mod kravet på 4,5:1. Farven er gjort mørkere.
 
 ## Hvad testene ikke dækker

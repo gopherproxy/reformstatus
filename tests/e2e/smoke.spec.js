@@ -22,3 +22,14 @@ test('menulinjen dukker op, når man ruller ned', async ({ page }) => {
   await page.locator('#tidsplan').scrollIntoViewIfNeeded();
   await expect(page.locator('#nav')).toHaveClass(/show/);
 });
+
+test('baggrundsnetværket i toppen bliver tegnet', async ({ page }) => {
+  await page.goto('/');
+  // Tæller pixels, der ikke er gennemsigtige. Et tomt lærred giver 0.
+  await expect.poll(() => page.locator('#net').evaluate(c => {
+    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    let n = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) n++;
+    return n;
+  })).toBeGreaterThan(500);
+});
