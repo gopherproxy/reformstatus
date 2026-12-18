@@ -1,0 +1,90 @@
+name: Test og deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: "Lav nye visuelle baselines i CI (uploades som artefakt)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      TZ: Europe/Copenhagen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Skrifttyper (de samme som i baselinerne)
+        run: sudo apt-get update && sudo apt-get install -y fonts-crosextra-caladea fonts-crosextra-carlito
+
+      - name: Chromium til Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Unit-tests
+        run: npm run test:unit
+
+      - name: Nye visuelle baselines (kun ved manuel kørsel)
+        if: ${{ inputs.update_snapshots }}
+        run: npm run test:update-snapshots
+
+      - name: Upload nye baselines
+        if: ${{ inputs.update_snapshots }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visuelle-baselines
+          path: tests/e2e/__screenshots__
+
+      - name: End-to-end, tilgængelighed og visuel regression
+        run: npm run test:e2e
+
+      - name: Upload testrapport ved fejl
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Saml kun selve sitet
+        run: mkdir _site && cp index.html timeline.js _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

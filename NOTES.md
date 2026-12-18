@@ -1,0 +1,89 @@
+# Noter om test-setup
+
+Siden er én statisk HTML-fil med lidt JavaScript. Testene er bygget op derefter: pyramiden er vendt på hovedet. Der er få unit-tests, fordi der næsten ikke er forretningslogik, og mange tests i browseren, fordi det er der, ting kan gå galt.
+
+```
+        ┌───────────────────────────────┐
+        │   End-to-end i browseren      │  ← hovedparten
+        │   interaktioner, ur, bevægelse│
+        ├───────────────────────────────┤
+        │   Visuel regression           │
+        ├───────────────────────────────┤
+        │   Tilgængelighed (axe)        │
+        ├───────────────────────────────┤
+        │   Indholdstjek                │
+        └──────────┬───────────┬────────┘
+                   │   Unit    │  ← kun datologikken
+                   └───────────┘
+```
+
+## Hvad der testes
+
+| Lag | Filer | Hvad |
+|---|---|---|
+| Unit | `tests/unit/timeline.test.js` | Dagberegning og milepælenes tilstand: "Afholdt", "Næste", "om N dage", "I dag". Grænsetilfælde: selve dagen, ental, sommertid, efter sidste milepæl. |
+| Indhold | `tests/e2e/content.spec.js` | ECTS-tallene giver 195, søjlebredderne passer til tallene, og hvert afsnit har præcis ét statusmærke, der matcher dets status. |
+| Røgtest | `tests/e2e/smoke.spec.js` | Siden loader uden konsolfejl, menuens links peger på afsnit, der findes, og menulinjen dukker op ved scroll. |
+| Interaktion | `tests/e2e/interactions.spec.js` | Statusfilter (også med tastatur), faneblade, knappen i landskabet, klik på milepæle og hover på ECTS-søjlen. |
+| Ur | `tests/e2e/clock.spec.js` | Tidslinje og nedtælling på faste datoer med Playwrights `page.clock`: 18. december 2026, 14. januar 2027 og oktober 2028. |
+| Bevægelse | `tests/e2e/motion.spec.js` | Med "reducer bevægelse" er alt synligt med det samme. Uden toner afsnit frem, når man ruller til dem. |
+| Tilgængelighed | `tests/e2e/a11y.spec.js` | Automatisk axe-scanning mod WCAG 2.1 A og AA. Fejlbeskeden viser både reglen og elementet. |
+| Visuelt | `tests/e2e/visual.spec.js` | Skærmbilleder af forsiden og fire afsnit sammenlignes med godkendte baselines. Mærket `@visual`. |
+
+Alle Playwright-tests kører i to projekter: `desktop` (1440 × 900) og `mobil` (Pixel 7).
+
+## Greb, der gør testene stabile
+
+- **Datologikken er trukket ud** i `timeline.js`, så den kan testes i Node uden en browser. Siden og testene bruger den samme fil.
+- **Fast ur.** Tidslinjen ændrer sig hver dag. Testene fryser tiden med `page.clock.setFixedTime`, så resultatet ikke afhænger af, hvornår de kører.
+- **Fast tidszone.** Både unit-tests og Playwright kører i `Europe/Copenhagen`, så sommertid og datoskift rammer som hos brugerne.
+- **Ingen net.** Google Fonts blokeres i testene. Caladea og Carlito er installeret lokalt i stedet, så teksten ser ens ud overalt.
+- **Fast tilfældighed.** Baggrundsnetværket bruger `Math.random`. I de visuelle tests får det et fast seed, så billedet er det samme hver gang.
+- **Ingen animationer i skærmbilleder.** De visuelle tests kører med "reducer bevægelse" og `animations: 'disabled'`.
+- **Lidt tolerance.** Op til 2 % af pixlerne må afvige, fordi skrift renderes en anelse forskelligt fra maskine til maskine.
+
+## Kør testene lokalt
+
+```bash
+npm ci
+npx playwright install chromium
+npm test                       # unit + alle Playwright-tests
+npm run test:unit              # kun unit
+npm run test:e2e               # kun Playwright
+npm run test:visual            # kun de visuelle
+npm run serve                  # se siden på http://localhost:4173
+```
+
+Ved fejl ligger en HTML-rapport med trace i `playwright-report/`: `npx playwright show-report`.
+
+## Visuelle baselines
+
+Baselines ligger i `tests/e2e/__screenshots__/<projekt>/`. De skal kun opdateres, når man bevidst har ændret udseendet:
+
+```bash
+npm run test:update-snapshots
+```
+
+Se billederne igennem, før de committes. En baseline er en påstand om, hvordan siden skal se ud.
+
+Baselinerne er lavet på Ubuntu 24.04 med de samme skrifttyper som i CI. Fejler de visuelle tests i CI, uden at noget er ændret, kan baselinerne laves i CI i stedet: kør workflowet manuelt under **Actions → Test og deploy → Run workflow** med "Lav nye visuelle baselines" slået til. Hent artefaktet `visuelle-baselines` og commit filerne.
+
+## CI og deploy
+
+`.github/workflows/ci.yml` kører ved hvert push og pull request:
+
+1. **test:** unit-tests og derefter alle Playwright-tests. Ved fejl uploades testrapporten som artefakt.
+2. **deploy:** kun på `main` og kun hvis testene er grønne. Kun `index.html` og `timeline.js` publiceres, ikke tests og konfiguration.
+
+Det kræver, at Pages bruger GitHub Actions som kilde: **Settings → Pages → Source: GitHub Actions**. Så længe Pages står på "Deploy from a branch", publiceres siden uden om testene, og deploy-jobbet fejler.
+
+## Hvad testene allerede har fundet
+
+- **"om 0 dage".** På selve dagen for en milepæl stod der "Næste · om 0 dage". Nu står der "I dag", og der er unit-tests for grænsetilfældet og for ental ("om 1 dag").
+- **For lav kontrast.** Axe fandt, at det hvide tal på studieretningens felt i ECTS-søjlen kun havde en kontrast på 3,46:1 mod kravet på 4,5:1. Farven er gjort mørkere.
+
+## Hvad testene ikke dækker
+
+- Andre browsere end Chromium. Firefox og WebKit kan tilføjes som projekter i `playwright.config.js`, men så skal der også laves baselines til dem.
+- Om indholdet er korrekt i forhold til reformen. Det er stadig et menneskeligt ansvar.
+- Skærmlæsere. Axe fanger meget, men ikke alt. En manuel runde med VoiceOver eller NVDA er stadig en god idé.

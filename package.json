@@ -1,0 +1,17 @@
+{
+  "name": "reformstatus",
+  "private": true,
+  "description": "Interaktiv reformstatus for PBA SOFT og PBA WEB, med test-setup",
+  "scripts": {
+    "serve": "node tests/serve.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "TZ=Europe/Copenhagen node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test --grep @visual",
+    "test:update-snapshots": "playwright test --grep @visual --update-snapshots"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "1.63.0"
+  }
+}

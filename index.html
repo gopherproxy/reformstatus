@@ -146,7 +146,7 @@ button.chip[aria-pressed="true"]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var
 .stack.in .seg{flex-basis:var(--w)}
 .seg.lok,.seg.proj{color:var(--ink)}
 .stack.hov .seg:not(.hi){filter:saturate(.3) opacity(.45)}
-.nat{background:var(--dark)}.ret{background:var(--sky)}.lok{background:var(--mist)}.prak{background:var(--grey)}.proj{background:var(--sun)}
+.nat{background:var(--dark)}.ret{background:var(--blue)}.lok{background:var(--mist)}.prak{background:var(--grey)}.proj{background:var(--sun)}
 .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 22px;list-style:none;padding:0;margin:0}
 .keys li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;transition:background .25s}
 .keys li.hi{background:var(--light)}
@@ -426,12 +426,13 @@ footer p+p{margin-top:6px;opacity:.8}
   </div>
 </footer>
 
+<script src="timeline.js"></script>
 <script>
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DAY = 864e5;
-  const today = new Date(); today.setHours(0,0,0,0);
-  const days = iso => Math.round((new Date(iso + 'T00:00:00') - today) / DAY);
+  const { MILESTONES, daysUntil, milestoneStates, focusIndex } = window.ReformTime;
+  const now = new Date();
+  const days = iso => daysUntil(iso, now);
 
   /* title words */
   const t = document.getElementById('title');
@@ -492,36 +493,24 @@ footer p+p{margin-top:6px;opacity:.8}
   });
 
   /* timeline */
-  const ms = [
-    { d: 'Aug. 2026', iso: '2026-08-19', t: 'Kick-off', x: 'Kick-off for udviklingsgrupperne. Arbejdet med de nye og reviderede uddannelser går i gang.' },
-    { d: 'Nov. 2026', iso: '2026-11-30', t: 'Landskabet foreligger', x: 'Det samlede uddannelses- og udbudslandskab foreligger: hvilke uddannelser der findes, og hvor de udbydes.' },
-    { d: '1. dec. 2026', iso: '2026-12-01', t: 'Reformdag i Kolding', x: 'Udviklingsgrupperne drøftede navne, erhvervssigte og fagområder med aftagere og interessenter.' },
-    { d: '14. jan. 2027', iso: '2027-01-14', exact: true, t: 'Første udkast til ansøgning', x: 'Udviklingsgrupperne melder første udkast til ansøgning om nye uddannelser ind til koordinationsgruppen.' },
-    { d: '5. mar. 2027', iso: '2027-03-05', exact: true, t: 'Endeligt udkast', x: 'Endeligt udkast til ansøgningen meldes ind til koordinationsgruppens møde.' },
-    { d: 'Maj 2027', iso: '2027-05-31', t: 'Ansøgning til styrelsen', x: 'Institutionerne sender ansøgninger om nye uddannelser til Uddannelses- og Forskningsstyrelsen.' },
-    { d: 'Efterår 2027', iso: '2027-11-30', t: 'Studieordninger', x: 'Nationale og lokale studieordninger skrives og godkendes foreløbigt. Her kommer jeres faglighed i spil.' },
-    { d: 'Sep. 2028', iso: '2028-09-01', t: 'Opstart', x: 'Nye og reviderede uddannelser starter. Top-up-uddannelserne kører ud.' }
-  ];
+  const ms = milestoneStates(MILESTONES, now);
   const tl = document.getElementById('tl'), detail = document.getElementById('detail');
-  const nextIdx = ms.findIndex(m => days(m.iso) >= 0);
   const show = i => {
     tl.querySelectorAll('.ms').forEach((el, j) => el.classList.toggle('sel', j === i));
     detail.innerHTML = `<b>${ms[i].d}: ${ms[i].t}.</b> ${ms[i].x}`;
   };
   ms.forEach((m, i) => {
-    const n = days(m.iso);
-    const state = i < nextIdx || nextIdx === -1 ? 'past' : i === nextIdx ? 'next' : 'future';
-    const tag = state === 'past' ? 'Afholdt' : state === 'next' ? (m.exact ? `Næste · om ${n} dage` : 'Næste') : (m.exact ? `om ${n} dage` : 'Kommer');
     const el = document.createElement('div');
-    el.className = `ms ${i % 2 ? 'down' : 'up'} ${state}`;
+    el.className = `ms ${i % 2 ? 'down' : 'up'} ${m.state}`;
+    el.dataset.iso = m.iso;
     el.style.left = (4 + i * (92 / (ms.length - 1))) + '%';
     el.style.setProperty('--d', (.25 + i * .18) + 's');
     el.innerHTML = `<button class="dot" aria-hidden="true" tabindex="-1"></button>
-      <button class="lab"><b>${m.d}</b><span>${m.t}</span><em>${tag}</em></button>`;
+      <button class="lab"><b>${m.d}</b><span>${m.t}</span><em>${m.tag}</em></button>`;
     el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => show(i)));
     tl.appendChild(el);
   });
-  show(nextIdx === -1 ? ms.length - 1 : nextIdx);
+  show(focusIndex(ms));
 
   /* ECTS hover */
   const stack = document.getElementById('stack'), keys = document.getElementById('keys');
