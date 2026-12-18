@@ -38,7 +38,7 @@ Alle Playwright-tests kører i to projekter: `desktop` (1440 × 900) og `mobil` 
 - **Fast ur.** Tidslinjen ændrer sig hver dag. Testene fryser tiden med `page.clock.setFixedTime`, så resultatet ikke afhænger af, hvornår de kører.
 - **Fast tidszone.** Både unit-tests og Playwright kører i `Europe/Copenhagen`, så sommertid og datoskift rammer som hos brugerne.
 - **Ingen net.** Google Fonts blokeres i testene. Caladea og Carlito er installeret lokalt i stedet, så teksten ser ens ud overalt.
-- **Pynt holdes ude af skærmbilleder.** Baggrundsnetværket i toppen er skjult i det visuelle test af forsiden. Dets tynde streger kantudglattes forskelligt fra Chromium-version til Chromium-version, og det gav falske fejl i CI. At netværket faktisk bliver tegnet, tjekkes i stedet i røgtesten.
+- **Pynt holdes ude af skærmbilleder.** Baggrundsnetværket i toppen er skjult i det visuelle test af forsiden. Det er pynt, og dets tynde streger kantudglattes forskelligt fra Chromium-version til Chromium-version. At netværket faktisk bliver tegnet, tjekkes i stedet i røgtesten.
 - **Ingen animationer i skærmbilleder.** De visuelle tests kører med "reducer bevægelse" og `animations: 'disabled'`.
 - **Lidt tolerance.** Op til 2 % af pixlerne må afvige, fordi skrift renderes en anelse forskelligt fra maskine til maskine.
 
@@ -66,12 +66,17 @@ npm run test:update-snapshots
 
 Se billederne igennem, før de committes. En baseline er en påstand om, hvordan siden skal se ud.
 
-Baselinerne er lavet på Ubuntu 24.04 med de samme skrifttyper som i CI. Fejler de visuelle tests i CI, uden at noget er ændret, kan baselinerne laves i CI i stedet: kør workflowet manuelt under **Actions → Test og deploy → Run workflow** med "Lav nye visuelle baselines" slået til. Hent artefaktet `visuelle-baselines` og commit filerne.
+Baselinerne er lavet på Ubuntu 24.04 med de samme skrifttyper som i CI. Det er ikke altid nok: CI kan køre en nyere Chromium end den lokale maskine, og så kan især store flader og stor tekst afvige lidt. Derfor kan baselinerne laves i CI's eget miljø med ét klik:
+
+**Actions → Test og deploy → Run workflow**, slå "Lav nye visuelle baselines i CI og commit dem" til og tryk **Run workflow**.
+
+Workflowet laver så baselinerne, committer dem til `main`, kører hele testsuiten mod dem og deployer, hvis alt er grønt. Kig de nye billeder igennem bagefter i committen.
 
 ## CI og deploy
 
 `.github/workflows/ci.yml` kører ved hvert push og pull request:
 
+0. **baselines:** kun ved manuel kørsel med afkrydsning. Laver og committer nye visuelle baselines.
 1. **test:** unit-tests og derefter alle Playwright-tests. Ved fejl uploades testrapporten som artefakt.
 2. **deploy:** kun på `main` og kun hvis testene er grønne. Kun `index.html` og `timeline.js` publiceres, ikke tests og konfiguration.
 
@@ -80,7 +85,7 @@ Det kræver, at Pages bruger GitHub Actions som kilde: **Settings → Pages → 
 ## Hvad testene allerede har fundet
 
 - **"om 0 dage".** På selve dagen for en milepæl stod der "Næste · om 0 dage". Nu står der "I dag", og der er unit-tests for grænsetilfældet og for ental ("om 1 dag").
-- **Falsk alarm i CI.** Den første kørsel i CI fejlede på skærmbilledet af forsiden: 3 % af pixlerne afveg, fordi baggrundsnetværket renderes forskelligt i en nyere Chromium. Netværket er nu holdt ude af skærmbilledet. Det er en typisk fælde ved visuel regression: test det, der betyder noget, og hold pynt ude.
+- **Falsk alarm i CI.** Den første kørsel i CI fejlede på skærmbilledet af forsiden: 3 % af pixlerne afveg, fordi CI bruger en nyere Chromium end den, baselinerne var lavet med. Første forsøg var at holde baggrundsnetværket ude af skærmbilledet, men afvigelsen var den samme. Forskellen sad altså et andet sted. Løsningen blev at lave baselinerne i CI's eget miljø. Det er en typisk fælde ved visuel regression: baselines er kun sammenlignelige, når de er lavet i samme browser og med samme skrifttyper som testen.
 - **For lav kontrast.** Axe fandt, at det hvide tal på studieretningens felt i ECTS-søjlen kun havde en kontrast på 3,46:1 mod kravet på 4,5:1. Farven er gjort mørkere.
 
 ## Hvad testene ikke dækker
