@@ -23,7 +23,7 @@ Siden er én statisk HTML-fil med lidt JavaScript. Testene er bygget op derefter
 |---|---|---|
 | Unit | `tests/unit/timeline.test.js` | Dagberegning og milepælenes tilstand: "Afholdt", "Næste", "om N dage", "I dag". Grænsetilfælde: selve dagen, ental, sommertid, efter sidste milepæl. |
 | Indhold | `tests/e2e/content.spec.js` | ECTS-tallene giver 195, søjlebredderne passer til tallene, og hvert afsnit har præcis ét statusmærke, der matcher dets status. |
-| Røgtest | `tests/e2e/smoke.spec.js` | Siden loader uden konsolfejl, menuens links peger på afsnit, der findes, menulinjen dukker op ved scroll, og baggrundsnetværket bliver tegnet. |
+| Røgtest | `tests/e2e/smoke.spec.js` | Siden loader uden konsolfejl, menuens links peger på afsnit, der findes, menulinjen dukker op ved scroll, baggrundsnetværket bliver tegnet, og siden har sit eget ikon. |
 | Interaktion | `tests/e2e/interactions.spec.js` | Statusfilter (også med tastatur), faneblade, knappen i landskabet, klik på milepæle og hover på ECTS-søjlen. |
 | Ur | `tests/e2e/clock.spec.js` | Tidslinje og nedtælling på faste datoer med Playwrights `page.clock`: 18. december 2026, 14. januar 2027 og oktober 2028. |
 | Layout | `tests/e2e/layout.spec.js` | Hvert afsnit fylder mindst hele skærmen som et slide, og knappen på forsiden er synlig, fører til første afsnit og står stille med "reducer bevægelse". |
@@ -57,6 +57,8 @@ npm run serve                  # se siden på http://localhost:4173
 
 Ved fejl ligger en HTML-rapport med trace i `playwright-report/`: `npx playwright show-report`.
 
+Baselinerne laves i CI. Har du en anden Chromium-version lokalt, kan skærmbilledet af forsiden afvige nogle få procent på din maskine. Så kør `npx playwright test --grep-invert @visual` lokalt og lad CI stå for de visuelle tests.
+
 ## Visuelle baselines
 
 Baselines ligger i `tests/e2e/__screenshots__/<projekt>/`. De skal kun opdateres, når man bevidst har ændret udseendet:
@@ -88,6 +90,7 @@ Det kræver, at Pages bruger GitHub Actions som kilde: **Settings → Pages → 
 - **"om 0 dage".** På selve dagen for en milepæl stod der "Næste · om 0 dage". Nu står der "I dag", og der er unit-tests for grænsetilfældet og for ental ("om 1 dag").
 - **Falsk alarm i CI.** Den første kørsel i CI fejlede på skærmbilledet af forsiden: 3 % af pixlerne afveg, fordi CI bruger en nyere Chromium end den, baselinerne var lavet med. Første forsøg var at holde baggrundsnetværket ude af skærmbilledet, men afvigelsen var den samme. Forskellen sad altså et andet sted. Løsningen blev at lave baselinerne i CI's eget miljø. Det er en typisk fælde ved visuel regression: baselines er kun sammenlignelige, når de er lavet i samme browser og med samme skrifttyper som testen.
 - **En knap, ingen forstod.** Den lille ovale rul-ned-markør nederst på forsiden blev ikke forstået af den første bruger, der så siden. Med "reducer bevægelse" slået til var den bare en tom oval. Den er erstattet af en knap med tekst. Det er en påmindelse om, at en tænke-højt-test med én bruger kan finde det, som ingen automatisk test finder.
+- **En 404, testene ikke så.** I en almindelig browser viste konsollen en 404 på `/favicon.ico`, fordi siden ikke havde et ikon. Røgtesten tjekker for konsolfejl, men fangede det ikke, fordi headless Chromium slet ikke beder om `/favicon.ico`. Ikonet ligger nu direkte i HTML'en, og en test tjekker, at det er der. Det er et godt eksempel på, at et testmiljø kan opføre sig anderledes end den rigtige browser.
 - **For lav kontrast.** Axe fandt, at det hvide tal på studieretningens felt i ECTS-søjlen kun havde en kontrast på 3,46:1 mod kravet på 4,5:1. Farven er gjort mørkere.
 
 ## Hvad testene ikke dækker

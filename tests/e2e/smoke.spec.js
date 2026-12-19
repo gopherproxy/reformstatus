@@ -33,3 +33,11 @@ test('baggrundsnetværket i toppen bliver tegnet', async ({ page }) => {
     return n;
   })).toBeGreaterThan(500);
 });
+
+test('siden har sit eget ikon, så browseren ikke beder om /favicon.ico', async ({ page }) => {
+  // Headless Chromium henter ikke selv /favicon.ico, så en 404 der viser sig
+  // i en almindelig browser, ses ikke i konsollen her. Derfor tjekkes det direkte.
+  await page.goto('/');
+  const href = await page.locator('link[rel="icon"]').getAttribute('href');
+  expect(href).toMatch(/^data:image\/svg\+xml,/);
+});
